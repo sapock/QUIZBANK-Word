@@ -26,7 +26,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir _site
-          cp index.html words.json _site/
+          cp index.html words.json questions.json _site/
           touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3

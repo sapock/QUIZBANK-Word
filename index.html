@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>문제은행 단어장</title>
-<meta name="claude:search" content="자격시험 문제은행의 문제에 나오는 영어 단어 1,294개를 모은 단어장입니다. 단어를 검색하고 과목·품사로 걸러 뜻과 발음, 문제 속 예문, 과목별 출현 횟수를 보고, 플래시카드로 외운 단어를 표시합니다. 형광펜으로 칠한 시험지처럼 흰 바탕에 노란 강조와 코발트 버튼을 씁니다. 영어 단어장, 플래시카드, 어휘 사전이라고도 부릅니다.">
+<meta name="claude:search" content="자격시험 문제은행의 문제에 나오는 영어 단어 1,294개를 모은 단어장입니다. 단어를 검색하고 과목·품사로 걸러 뜻과 발음, 문제 속 예문, 과목별 출현 횟수와 그 단어가 나온 문제를 직접 풀어 보고, 플래시카드로 외운 단어를 표시합니다. 형광펜으로 칠한 시험지처럼 흰 바탕에 노란 강조와 코발트 버튼을 씁니다. 영어 단어장, 플래시카드, 어휘 사전이라고도 부릅니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Newsreader:opsz,wght@6..72,600&display=swap">
 <style>
@@ -100,6 +100,30 @@ main{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);min-he
 .hint{font-size:13px;color:var(--mute)}
 @keyframes up{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){.fcard .ans{animation:none}}
+.notes pre,.qv pre{overflow-x:auto;background:var(--panel);padding:12px 14px;border-radius:8px;font-size:14px;line-height:1.45}
+.notes pre code,.qv pre code{background:none;padding:0}
+mark{background:var(--hlsoft);color:inherit;box-shadow:inset 0 -.45em 0 var(--hl);padding:0 1px;border-radius:2px}
+.qs{margin-top:26px}
+.qs h2{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--mute)}
+.qs ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.qi{display:grid;gap:4px;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px 14px;min-height:44px}
+.qi:hover{border-color:var(--co)}
+.qi small{color:var(--mute);font-size:13px}
+.qi span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.qv .src{color:var(--mute);font-size:14px;margin:6px 0 0}
+.qv .stem{font-size:clamp(17px,2vw,19px);font-weight:500;line-height:1.55;margin:12px 0}
+.ch{list-style:none;margin:16px 0;padding:0;display:grid;gap:8px}
+.ch button{display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;min-height:44px;line-height:1.5}
+.ch button:hover:not(:disabled){border-color:var(--co)}
+.ch button:disabled{cursor:default}
+.ch b{font-variant-numeric:tabular-nums;color:var(--mute)}
+.ch .ok{border-color:#1a8f4c;background:color-mix(in srgb,#1a8f4c 12%,var(--bg))}
+.ch .ok b{color:#1a8f4c}
+.ch .no{border-color:#d0342c;background:color-mix(in srgb,#d0342c 10%,var(--bg))}
+.ch .no b{color:#d0342c}
+.verdict{font-weight:700;margin:4px 0 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;max-width:min(92vw,460px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 6px 20px #0003}
+.toast[hidden]{display:none}
 .load{grid-column:1/-1;padding:48px 16px;text-align:center;color:var(--mute)}
 @media(max-width:760px){
 main{grid-template-columns:minmax(0,1fr)}
@@ -124,12 +148,14 @@ header{gap:8px 16px}
 </header>
 <main id="main"><div class="load" id="load">단어 데이터를 받는 중…</div></main>
 </div>
+<div class="toast" id="toast" role="status" hidden></div>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const store={get(k,d){try{const v=localStorage.getItem('qbv:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('qbv:'+k,JSON.stringify(v))}catch(e){}}};
-let D=null,W=[],byId={},known=new Set(store.get('known',[])),view=[],shown=150;
+let D=null,Q=null,qLoading=null,W=[],byId={},known=new Set(store.get('known',[])),view=[],shown=150,qShown=10;
+const qv={i:null,pick:null};
 const st={q:'',sub:'all',pos:'all',sort:store.get('sort','freq'),hide:store.get('hide',false),cur:store.get('cur',null),mode:location.hash==='#flash'?'flash':'list'};
 const fl={deck:[],i:0,open:false,done:0};
 const tot=w=>st.sub==='all'?w.t:(w.n[st.sub]||0);
@@ -137,13 +163,14 @@ function inline(s){return esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace
 function md(src){
  const L=src.split('\n'),o=[];let i=0;
  while(i<L.length){const l=L[i];
-  if(/^\s*$/.test(l)){i++;continue}
+  if(/^\s*$/.test(l)||/^\s*(---|\*\*\*)\s*$/.test(l)){i++;continue}
+  if(/^\s*(```|~~~)/.test(l)){const b=[];i++;while(i<L.length&&!/^\s*(```|~~~)/.test(L[i]))b.push(L[i++]);i++;o.push('<pre><code>'+esc(b.join('\n'))+'</code></pre>');continue}
   if(/^#{1,4}\s/.test(l)){o.push('<h2>'+inline(l.replace(/^#+\s*/,''))+'</h2>');i++;continue}
   if(/^>/.test(l)){const b=[];while(i<L.length&&/^>/.test(L[i]))b.push('<p>'+inline(L[i++].replace(/^>\s?/,''))+'</p>');o.push('<blockquote>'+b.join('')+'</blockquote>');continue}
   if(/^\s*[-*]\s/.test(l)){const b=[];while(i<L.length&&/^\s*[-*]\s/.test(L[i]))b.push('<li>'+inline(L[i++].replace(/^\s*[-*]\s/,''))+'</li>');o.push('<ul>'+b.join('')+'</ul>');continue}
   if(/^\s*\d+\.\s/.test(l)){const b=[];while(i<L.length&&/^\s*\d+\.\s/.test(L[i]))b.push('<li>'+inline(L[i++].replace(/^\s*\d+\.\s/,''))+'</li>');o.push('<ol>'+b.join('')+'</ol>');continue}
   if(/^\|/.test(l)){const r=[];while(i<L.length&&/^\|/.test(L[i]))r.push(L[i++]);const cells=x=>x.replace(/^\||\|$/g,'').split('|').map(c=>c.trim());const body=r.filter((x,j)=>!(j===1&&/^[|\s:-]+$/.test(x)));o.push('<div class="scroll"><table>'+body.map((x,j)=>'<tr>'+cells(x).map(c=>j?'<td>'+inline(c)+'</td>':'<th>'+inline(c)+'</th>').join('')+'</tr>').join('')+'</table></div>');continue}
-  const b=[];while(i<L.length&&!/^\s*$/.test(L[i])&&!/^(#|>|\||\s*[-*]\s|\s*\d+\.\s)/.test(L[i]))b.push(L[i++]);o.push('<p>'+inline(b.join(' '))+'</p>')}
+  const b=[];while(i<L.length&&!/^\s*$/.test(L[i])&&!/^(#|>|\||\s*[-*]\s|\s*\d+\.\s|\s*```|\s*~~~)/.test(L[i]))b.push(L[i++]);o.push('<p>'+inline(b.join(' '))+'</p>')}
  return o.join('')}
 function example(w){const m=w.d.match(/^>.*(?:\n>.*)*/m);return m?m[0].split('\n').map(x=>'<p>'+inline(x.replace(/^>\s?/,''))+'</p>').join(''):''}
 function filter(){
@@ -165,7 +192,7 @@ function shell(){
   $('#pos').addEventListener('change',e=>{st.pos=e.target.value;shown=150;refresh()});
   $('#sort').value=st.sort;$('#sort').addEventListener('change',e=>{st.sort=e.target.value;store.set('sort',st.sort);refresh()});
   $('#hide').checked=st.hide;$('#hide').addEventListener('change',e=>{st.hide=e.target.checked;store.set('hide',st.hide);refresh()});
-  $('#subs').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;st.sub=b.dataset.s;shown=150;refresh()});
+  $('#subs').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;st.sub=b.dataset.s;shown=150;qShown=10;refresh();if(qv.i==null&&Q&&byId[st.cur])qlist(byId[st.cur])});
   $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){if(b.dataset.id==='more'){shown+=300;list()}else open(b.dataset.id,true)}});
   $('#pane').addEventListener('click',paneClick);
   refresh();card();
@@ -177,29 +204,74 @@ function refresh(){filter();
 function list(){const L=$('#list');
  if(!view.length){L.innerHTML='<li class="empty">조건에 맞는 단어가 없어요. 검색어나 과목 필터를 바꿔 보세요.</li>';return}
  L.innerHTML=view.slice(0,shown).map(w=>'<li><button data-id="'+esc(w.id)+'" aria-current="'+(w.id===st.cur)+'"><span class="lw">'+esc(w.w)+'</span><span class="ln'+(known.has(w.id)?' k':'')+'" title="문제 출현 수">'+tot(w)+'회</span><span class="lm">'+esc(w.m)+'</span></button></li>').join('')+(view.length>shown?'<li><button class="more" data-id="more">'+(view.length-shown).toLocaleString()+'개 더 보기</button></li>':'')}
-function open(id,sheet){st.cur=id;store.set('cur',id);card();
+function open(id,sheet){st.cur=id;qv.i=null;qShown=10;store.set('cur',id);card();
  document.querySelectorAll('#list [aria-current]').forEach(b=>b.setAttribute('aria-current',b.dataset.id===id));
  const p=$('#pane');if(sheet)p.classList.add('open');p.scrollTop=0}
 function card(){const p=$('#pane');if(!p)return;
  const w=(st.cur&&byId[st.cur])||view[0];if(!w){p.innerHTML='<p class="empty">왼쪽 목록에서 단어를 고르세요.</p>';return}
+ prefetch(w.w);if(qv.i!=null){question(w);return}
  st.cur=w.id;const max=Math.max(...D.subjects.map(s=>w.n[s.id]||0),1),k=known.has(w.id);
  p.innerHTML='<article class="card"><button class="btn close" data-a="close">← 목록</button><div class="top"><h2 class="hw"><span>'+esc(w.w)+'</span></h2><div class="acts"><button class="btn" data-a="say">발음 듣기</button><button class="btn'+(k?' on':'')+'" data-a="known" aria-pressed="'+k+'">'+(k?'외웠어요 ✓':'외웠어요')+'</button></div></div>'
  +'<p class="meta">'+[w.p&&esc(w.p),w.i&&'<span class="ipa">/'+esc(w.i)+'/</span>'].filter(Boolean).join(' · ')+'</p><p class="mean">'+esc(w.m)+'</p>'
  +(w.f.length?'<div class="forms" aria-label="변화형">'+w.f.map(f=>'<span>'+esc(f)+'</span>').join('')+'</div>':'')
  +'<div class="freq"><h3>과목별로 나온 문제 수 · 모두 '+w.t+'문제</h3>'+D.subjects.map(s=>{const v=w.n[s.id]||0;return'<span>'+esc(s.name)+'</span><span class="bar"><i style="width:'+(v/max*100)+'%"></i></span><span class="v">'+v+'</span>'}).join('')+'</div>'
+ +'<section class="qs" id="qs"></section>'
  +'<div class="notes">'+(w.d?md(w.d):'<p class="hint">이 단어는 상세 설명이 아직 없어요. 한 줄 뜻만 등록되어 있습니다.</p>')+'</div>'
- +'<div class="nav"><button class="btn" data-a="prev">← 이전</button><button class="btn" data-a="next">다음 →</button></div></article>'}
+ +'<div class="nav"><button class="btn" data-a="prev">← 이전</button><button class="btn" data-a="next">다음 →</button></div></article>';qlist(w)}
+function wordRe(w){const a=[w.w,...w.f].map(x=>x.trim().replace(/\s+/g,' ')).filter(Boolean).sort((x,y)=>y.length-x.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+'));
+ return new RegExp('(?<![A-Za-z0-9_-])(?:'+a.join('|')+')(?:e?s)?(?![A-Za-z0-9_-])','gi')}
+function mark(el,w){const re=wordRe(w),tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('code,pre,mark')?2:1}),ns=[];while(tw.nextNode())ns.push(tw.currentNode);
+ for(const n of ns){const t=n.nodeValue;re.lastIndex=0;if(!re.test(t))continue;re.lastIndex=0;const f=document.createDocumentFragment();let k=0,m;
+  while(m=re.exec(t)){f.append(t.slice(k,m.index));const e=document.createElement('mark');e.textContent=m[0];f.append(e);k=m.index+m[0].length}f.append(t.slice(k));n.replaceWith(f)}}
+function loadQ(){if(!qLoading)qLoading=fetch('questions.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>Q=d).catch(e=>{qLoading=null;throw e});return qLoading}
+const fileOf=q=>Q.files[q[0]],subName=id=>D.subjects.find(s=>s.id===id)?.name||id;
+function wq(w){return w.q.filter(i=>st.sub==='all'||Q.files[Q.questions[i][0]].s===st.sub)}
+function qlist(w){const el=$('#qs');if(!el)return;
+ if(!w.q.length){el.innerHTML='<h2>이 단어가 나온 문제</h2><p class="hint">지금 문제 파일에는 이 단어가 나오지 않아요.</p>';return}
+ if(!Q){el.innerHTML='<h2>이 단어가 나온 문제 · '+w.q.length+'개</h2><p class="hint">문제를 불러오는 중…</p>';loadQ().then(()=>{if(st.cur===w.id&&qv.i==null)qlist(w)},()=>{el.innerHTML='<h2>이 단어가 나온 문제</h2><p class="hint">문제를 불러오지 못했어요. 새로 고쳐 주세요.</p>'});return}
+ const ids=wq(w),more=ids.length-qShown;
+ el.innerHTML='<h2>이 단어가 나온 문제 · '+(st.sub==='all'?ids.length+'개':esc(subName(st.sub))+' '+ids.length+'개 (전체 '+w.q.length+'개)')+'</h2>'
+ +(ids.length?'<ul>'+ids.slice(0,qShown).map(i=>{const q=Q.questions[i],f=fileOf(q);return'<li><button class="qi" data-q="'+i+'"><small>'+esc(subName(f.s))+' · '+esc(f.name)+' · '+q[1]+'번</small><span>'+inline(q[2])+'</span></button></li>'}).join('')+'</ul>'
+ +(more>0?'<button class="more" data-a="qmore">'+more+'개 더 보기</button>':''):'<p class="hint">이 과목에는 이 단어가 나온 문제가 없어요. 과목 필터를 전체로 바꿔 보세요.</p>');
+ for(const s of el.querySelectorAll('.qi span'))mark(s,w)}
+function question(w){const p=$('#pane'),q=Q.questions[qv.i],f=fileOf(q),ids=wq(w),pos=ids.indexOf(qv.i),done=qv.pick!=null,ans=q[5],sy='①②③④⑤⑥⑦⑧';
+ p.innerHTML='<article class="card qv"><button class="btn" data-a="back">← '+esc(w.w)+' 로 돌아가기</button>'
+ +'<p class="src">'+esc(subName(f.s))+' · '+esc(f.name)+' · '+q[1]+'번'+(pos>=0?' · 이 단어가 나온 문제 '+(pos+1)+'/'+ids.length:'')+'</p>'
+ +'<div class="stem notes" id="qstem"><p>'+inline(q[2])+'</p>'+(q[3]?md(q[3]):'')+'</div>'
+ +'<ol class="ch">'+q[4].map((c,j)=>'<li><button data-pick="'+j+'"'+(done?' disabled class="'+(j===ans?'ok':j===qv.pick?'no':'')+'"':'')+'><b>'+(sy[j]||j+1)+'</b><span>'+inline(c)+'</span></button></li>').join('')+'</ol>'
+ +(done?'<p class="verdict">'+(qv.pick===ans?'정답이에요.':qv.pick===-1?'정답은 '+(sy[ans]||ans+1)+'번이에요.':'아쉬워요. 정답은 '+(sy[ans]||ans+1)+'번이에요.')+'</p><div class="notes">'+(q[6]?md(q[6]):'<p class="hint">해설이 없는 문제예요.</p>')+'</div>'
+ :'<button class="btn" data-a="reveal">정답과 해설 보기</button>')
+ +'<div class="nav"><button class="btn" data-a="qprev"'+(pos>0?'':' disabled')+'>← 이전 문제</button><button class="btn" data-a="qnext"'+(pos>=0&&pos<ids.length-1?'':' disabled')+'>다음 문제 →</button></div></article>';
+ mark($('#qstem'),w);for(const s of p.querySelectorAll('.ch span'))mark(s,w)}
+function openQ(i){qv.i=i;qv.pick=null;card();$('#pane').scrollTop=0}
 function step(d){if(!view.length)return;const i=view.findIndex(w=>w.id===st.cur);const n=view[(i+d+view.length)%view.length];if(view.indexOf(n)>=shown){shown=view.indexOf(n)+1;list()}open(n.id,false)}
-function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}catch(e){}}
+const audio={};let utter=null,toastT=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
+function prefetch(t){const k=t.toLowerCase();if(k in audio)return;audio[k]='';if(!/^[a-z][a-z'-]*$/i.test(t)||(t.length>1&&t===t.toUpperCase()))return;
+ fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(k)).then(r=>r.ok?r.json():[]).then(d=>{const u=(Array.isArray(d)?d:[]).flatMap(e=>e.phonetics||[]).map(p=>p.audio).filter(Boolean);audio[k]=u.find(x=>/-us\.mp3$/.test(x))||u[0]||''}).catch(()=>{})}
+function voice(){const v=speechSynthesis.getVoices(),en=v.filter(x=>/^en([-_]|$)/i.test(x.lang));return en.find(x=>/^en[-_]US/i.test(x.lang)&&x.localService)||en.find(x=>/^en[-_]US/i.test(x.lang))||en[0]||null}
+function tts(t){if(!('speechSynthesis' in window)){toast('이 브라우저는 음성 읽기를 지원하지 않아요. 다른 브라우저로 열어 보세요.');return}
+ const s=speechSynthesis,v=voice();if(s.getVoices().length&&!v)toast('이 기기에 영어 음성이 없어요. 기기 설정의 텍스트 음성 변환(TTS)에서 영어 음성을 설치해 주세요.');
+ if(s.speaking||s.pending)s.cancel();utter=new SpeechSynthesisUtterance(t);if(v)utter.voice=v;utter.lang=v?.lang||'en-US';utter.rate=.9;
+ utter.onerror=e=>{if(e.error==='interrupted'||e.error==='canceled')return;toast(e.error==='synthesis-failed'||e.error==='language-unavailable'||e.error==='voice-unavailable'?'이 기기에서 영어 음성을 만들지 못했어요. 기기 설정의 텍스트 음성 변환(TTS)에서 영어 음성을 설치해 주세요.':'소리를 내지 못했어요 ('+e.error+'). 기기 음량과 무음 모드를 확인해 주세요.')};
+ s.resume();s.speak(utter)}
+function say(t){const u=audio[t.toLowerCase()];if(u){const a=new Audio(u);a.play().catch(()=>tts(t));return}tts(t)}
+try{speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>{})}catch(e){}
 function toggle(id){known.has(id)?known.delete(id):known.add(id);store.set('known',[...known]);stat()}
-function paneClick(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,w=byId[st.cur];
- if(a==='close')$('#pane').classList.remove('open');
+function paneClick(e){const qb=e.target.closest('[data-q]');if(qb){openQ(+qb.dataset.q);return}
+ const pk=e.target.closest('[data-pick]');if(pk&&!pk.disabled){qv.pick=+pk.dataset.pick;card();return}
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,w=byId[st.cur];
+ if(a==='close'){$('#pane').classList.remove('open');qv.i=null}
+ if(a==='qmore'){qShown+=20;qlist(w)}
+ if(a==='back'){qv.i=null;card();$('#pane').scrollTop=0}
+ if(a==='reveal'){qv.pick=-1;card()}
+ if(a==='qprev'||a==='qnext'){const ids=wq(w),i=ids.indexOf(qv.i)+(a==='qnext'?1:-1);if(ids[i]!=null)openQ(ids[i])}
  if(a==='say'&&w)say(w.w);
  if(a==='known'&&w){toggle(w.id);card();filter();$('#count').textContent=view.length.toLocaleString()+'개';list()}
  if(a==='prev')step(-1);if(a==='next')step(1)}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function deck(){const sub=st.sub;fl.deck=shuffle(W.filter(w=>!known.has(w.id)&&(sub==='all'||w.n[sub])));fl.i=0;fl.open=false;fl.done=0;fcard()}
-function fcard(){const F=$('#flash');if(!F)return;const w=fl.deck[fl.i],n=fl.deck.length,p=n?Math.round(fl.done/n*100):100;
+function fcard(){const F=$('#flash');if(!F)return;const w=fl.deck[fl.i];if(w)prefetch(w.w);const n=fl.deck.length,p=n?Math.round(fl.done/n*100):100;
  F.innerHTML='<div class="fbar"><span>'+(st.sub==='all'?'전체 과목':esc(D.subjects.find(s=>s.id===st.sub)?.name||''))+' · 안 외운 단어 '+n.toLocaleString()+'개 중 '+fl.done+'개 확인</span><span class="meter"><i style="width:'+p+'%"></i></span><button class="btn" data-f="shuffle">다시 섞기</button></div>'
  +(w?'<div class="fcard"><span class="hint">'+esc(w.p)+(w.t?' · 문제에 '+w.t+'번 나옴':'')+'</span><h2 class="hw"><span>'+esc(w.w)+'</span></h2>'
  +(fl.open?'<div class="ans"><span class="meta ipa">'+(w.i?'/'+esc(w.i)+'/':'')+'</span><p class="mean">'+esc(w.m)+'</p>'+(example(w)?'<blockquote>'+example(w)+'</blockquote>':'')+'</div>':'<button class="btn pri" data-f="reveal" style="margin-top:14px">뜻 보기</button>')
@@ -216,7 +288,8 @@ function fact(a){const w=fl.deck[fl.i];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)fact(b.dataset.f)});
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;
  if(st.mode==='flash'){if(e.key===' '){e.preventDefault();fact('reveal')}if(e.key==='ArrowRight')fact('know');if(e.key==='ArrowLeft')fact('again')}
- else if(D){if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1)}if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1)}if(e.key==='Escape')$('#pane')?.classList.remove('open')}});
+ else if(D&&qv.i==null){if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1)}if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1)}if(e.key==='Escape')$('#pane')?.classList.remove('open')}
+ else if(D&&e.key==='Escape'){qv.i=null;card()}});
 function setMode(m){st.mode=m;history.replaceState(null,'',m==='flash'?'#flash':'#list');if(D)shell()}
 $('#tList').addEventListener('click',()=>setMode('list'));$('#tFlash').addEventListener('click',()=>setMode('flash'));
 addEventListener('hashchange',()=>{const m=location.hash==='#flash'?'flash':'list';if(m!==st.mode){st.mode=m;$('#tList').setAttribute('aria-pressed',m==='list');$('#tFlash').setAttribute('aria-pressed',m==='flash');if(D)shell()}});

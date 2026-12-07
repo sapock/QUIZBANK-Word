@@ -5,6 +5,8 @@
 **바로 쓰기:** https://sapock.github.io/QUIZBANK-Word/
 
 - **사전**: 단어·뜻 검색, 과목/품사 필터, 많이 나온 순·ABC 순 정렬, 발음 듣기, 과목별 출현 수, 문제 속 예문과 상세 설명
+- **이 단어가 나온 문제**: 단어 카드에서 그 단어가 나온 문제를 골라 직접 풀고 정답·해설을 봅니다. 문제 속 해당 단어는 형광펜으로 표시됩니다. 과목 필터를 고르면 그 과목 문제만 나옵니다.
+- **발음 듣기**: [Free Dictionary API](https://dictionaryapi.dev/) 의 실제 녹음을 먼저 재생하고, 녹음이 없는 단어(구·약어 등)는 기기의 영어 음성(TTS)으로 읽습니다. 기기에 영어 음성이 없으면 화면에 안내가 뜹니다.
 - **플래시카드**: 아직 외우지 않은 단어를 섞어서 보여 줍니다. `스페이스` 뜻 보기, `→` 알아요, `←` 다시 볼래요
 - 외운 단어는 브라우저(localStorage)에 저장됩니다.
 
@@ -13,7 +15,8 @@
 | 파일 | 설명 |
 |------|------|
 | `index.html` | 단어장 앱 (의존성 없는 단일 페이지) |
-| `words.json` | 단어 데이터: 1,294개 단어, 상세 설명 965개, 과목 4개, 문제 1,064개 기준 출현 수 |
+| `words.json` | 단어 데이터: 1,294개 단어, 상세 설명 965개, 과목 4개, 단어별로 나온 문제 번호 |
+| `questions.json` | 문제 1,064개 (본문·보기·정답·해설). 단어 카드를 처음 열 때 불러옵니다 |
 | `scripts/build_words.py` | Quiz-Bank 체크아웃에서 `words.json` 을 다시 만드는 스크립트 |
 
 ## 실행
@@ -27,7 +30,7 @@ python3 -m http.server 8000
 
 ## 배포 (GitHub Pages)
 
-`main` 에 푸시하면 `.github/workflows/pages.yml` 이 `index.html` 과 `words.json` 만 GitHub Pages 로 배포합니다.
+`main` 에 푸시하면 `.github/workflows/pages.yml` 이 `index.html`·`words.json`·`questions.json` 만 GitHub Pages 로 배포합니다.
 처음 한 번만 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 바꿔 주세요.
 수동으로 다시 배포하려면 **Actions → Deploy to GitHub Pages → Run workflow** 를 누릅니다.
 
@@ -37,7 +40,7 @@ Quiz-Bank 의 `assets/quiz-data/vocab/index.json` 과 `vocab/{id}.md`, 그리고
 
 ```bash
 git clone --depth 1 https://github.com/swpark3179/Quiz-Bank.git ../Quiz-Bank
-python3 scripts/build_words.py ../Quiz-Bank words.json
+python3 scripts/build_words.py ../Quiz-Bank .   # words.json·questions.json 을 만든다
 ```
 
-`words.json` 의 단어 필드: `w` 표제어, `p` 품사, `i` 발음 기호, `m` 한 줄 뜻, `f` 변화형, `d` 상세 설명(Markdown), `n` 과목별 출현 문제 수.
+`words.json` 의 단어 필드: `w` 표제어, `p` 품사, `i` 발음 기호, `m` 한 줄 뜻, `f` 변화형, `d` 상세 설명(Markdown), `n` 과목별 출현 문제 수, `q` 나온 문제의 `questions.json` 번호.
