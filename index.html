@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>문제은행 단어장</title>
-<meta name="claude:search" content="자격시험 문제은행의 문제에 나오는 영어 단어 1,294개를 모은 단어장입니다. 단어를 검색하고 과목·품사로 걸러 뜻과 발음, 문제 속 예문, 과목별 출현 횟수와 그 단어가 나온 문제를 직접 풀어 보고, 플래시카드로 외운 단어를 표시합니다. 형광펜으로 칠한 시험지처럼 흰 바탕에 노란 강조와 코발트 버튼을 씁니다. 영어 단어장, 플래시카드, 어휘 사전이라고도 부릅니다.">
+<meta name="claude:search" content="자격시험 문제은행의 문제에 나오는 영어 단어 1,294개를 모은 단어장입니다. 단어를 검색하고 과목·품사로 걸러 뜻과 발음, 문제 속 예문, 과목별 출현 횟수와 그 단어가 나온 문제를 직접 풀어 보고, 플래시카드로 외운 단어를 표시하고, 외운 단어 목록을 복사하거나 파일로 백업해 다른 브라우저로 옮깁니다. 형광펜으로 칠한 시험지처럼 흰 바탕에 노란 강조와 코발트 버튼을 씁니다. 영어 단어장, 플래시카드, 어휘 사전이라고도 부릅니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Newsreader:opsz,wght@6..72,600&display=swap">
 <style>
@@ -122,6 +122,20 @@ mark{background:var(--hlsoft);color:inherit;box-shadow:inset 0 -.45em 0 var(--hl
 .ch .no{border-color:#d0342c;background:color-mix(in srgb,#d0342c 10%,var(--bg))}
 .ch .no b{color:#d0342c}
 .verdict{font-weight:700;margin:4px 0 0}
+.bk{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:0 14px;min-height:40px;font-size:14px;font-weight:500}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0008}
+.dlg{padding:22px clamp(16px,4vw,28px);display:grid;gap:14px}
+.dlg h2{margin:0;font-size:22px;line-height:1.2}
+.dlg h3{margin:6px 0 0;font-size:15px}
+.dlg p{margin:0;color:var(--mute);font-size:14px}
+.dlg textarea{width:100%;min-height:96px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);resize:vertical}
+.dlg .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dlg .x{margin-left:auto}
+.dlg hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.dlg .msg{color:var(--ink);font-weight:500;min-height:1.4em}
+.dlg .msg.err{color:#d0342c}
+.dlg input[type=file]{font-size:14px;max-width:100%}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;max-width:min(92vw,460px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;box-shadow:0 6px 20px #0003}
 .toast[hidden]{display:none}
 .load{grid-column:1/-1;padding:48px 16px;text-align:center;color:var(--mute)}
@@ -141,6 +155,7 @@ header{gap:8px 16px}
 <header>
 <h1><span>문제은행</span> 단어장</h1>
 <div class="stat" id="stat">단어를 불러오는 중…</div>
+<button class="bk" id="bkOpen">백업</button>
 <div class="tabs" role="group" aria-label="보기 방식">
 <button id="tList" aria-pressed="true">사전</button>
 <button id="tFlash" aria-pressed="false">플래시카드</button>
@@ -149,6 +164,20 @@ header{gap:8px 16px}
 <main id="main"><div class="load" id="load">단어 데이터를 받는 중…</div></main>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
+<dialog id="bk" aria-labelledby="bkT"><form class="dlg" method="dialog" id="bkForm">
+<div class="row"><h2 id="bkT">외운 단어 백업</h2><button class="btn x" value="close" aria-label="닫기">닫기</button></div>
+<p>외운 단어는 이 브라우저에만 저장돼요. 아래 내용을 복사하거나 파일로 저장해 두었다가, 다른 브라우저에서 가져오기로 불러오세요.</p>
+<h3>내보내기 · <span id="bkN">0</span>개</h3>
+<textarea id="bkOut" readonly aria-label="내보낼 내용"></textarea>
+<div class="row"><button type="button" class="btn pri" id="bkCopy">복사</button><button type="button" class="btn" id="bkSave">파일로 저장</button></div>
+<hr>
+<h3>가져오기</h3>
+<p>복사해 둔 내용을 붙여 넣거나 백업 파일을 고르세요. 단어를 쉼표나 줄바꿈으로 나열해도 됩니다.</p>
+<textarea id="bkIn" aria-label="가져올 내용" placeholder='{"format":"quizbank-word-known",…} 또는 escalate, retry, payload'></textarea>
+<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" aria-label="백업 파일 고르기">
+<div class="row"><button type="button" class="btn pri" id="bkMerge">합치기</button><button type="button" class="btn" id="bkReplace">이 목록으로 바꾸기</button></div>
+<p class="msg" id="bkMsg" role="status"></p>
+</form></dialog>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -290,6 +319,28 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
  if(st.mode==='flash'){if(e.key===' '){e.preventDefault();fact('reveal')}if(e.key==='ArrowRight')fact('know');if(e.key==='ArrowLeft')fact('again')}
  else if(D&&qv.i==null){if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1)}if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1)}if(e.key==='Escape')$('#pane')?.classList.remove('open')}
  else if(D&&e.key==='Escape'){qv.i=null;card()}});
+const FMT='quizbank-word-known';
+function exportText(){return JSON.stringify({format:FMT,version:1,exported:new Date().toLocaleString('sv').replace(' ','T'),known:[...known].filter(id=>byId[id]).sort()})}
+function parseImport(t){t=t.trim();if(!t)return null;let ids=null;
+ if(/^[\[{]/.test(t)){try{const d=JSON.parse(t);ids=Array.isArray(d)?d:Array.isArray(d.known)?d.known:null}catch(e){}}
+ if(!ids)ids=t.split(/[\n,;\t]+/);
+ const lut={};for(const w of W){lut[w.id]=w.id;lut[w.w.toLowerCase()]??=w.id}
+ const ok=new Set(),bad=[];for(const x of ids){const k=String(x).trim().toLowerCase();if(!k)continue;const id=lut[k];id?ok.add(id):bad.push(String(x).trim())}
+ return{ok,bad}}
+function bkMsg(m,err){const e=$('#bkMsg');e.textContent=m;e.classList.toggle('err',!!err)}
+function bkFill(){$('#bkOut').value=exportText();$('#bkN').textContent=[...known].filter(id=>byId[id]).length}
+function bkApply(replace){const r=parseImport($('#bkIn').value);
+ if(!r){bkMsg('붙여 넣은 내용이 없어요. 텍스트를 붙여 넣거나 파일을 고르세요.',true);return}
+ if(!r.ok.size){bkMsg('알아볼 수 있는 단어가 없어요'+(r.bad.length?' ('+r.bad.slice(0,3).join(', ')+(r.bad.length>3?' 외 '+(r.bad.length-3)+'개':'')+')':'')+'. 내보내기로 복사한 내용인지 확인해 주세요.',true);return}
+ const before=known.size,added=[...r.ok].filter(id=>!known.has(id)).length;
+ if(replace)known=new Set(r.ok);else r.ok.forEach(id=>known.add(id));
+ store.set('known',[...known]);stat();bkFill();if(D)shell();
+ bkMsg((replace?'외운 단어를 '+r.ok.size+'개로 바꿨어요 (이전 '+before+'개).':r.ok.size+'개 중 새로 '+added+'개를 더했어요. 지금 '+known.size+'개예요.')+(r.bad.length?' 알아보지 못한 '+r.bad.length+'개는 건너뛰었어요.':''))}
+$('#bkOpen').addEventListener('click',()=>{if(!D)return;bkFill();bkMsg('');$('#bkIn').value='';$('#bkFile').value='';$('#bk').showModal()});
+$('#bkCopy').addEventListener('click',async()=>{const t=$('#bkOut');try{await navigator.clipboard.writeText(t.value);bkMsg('복사했어요. 다른 브라우저의 가져오기 칸에 붙여 넣으세요.')}catch(e){t.focus();t.select();bkMsg('자동 복사가 막혀 있어요. 선택된 내용을 직접 복사(Ctrl+C / 길게 눌러 복사)해 주세요.',true)}});
+$('#bkSave').addEventListener('click',()=>{try{const d=new Date(),n='quizbank-word-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportText()],{type:'application/json'}));a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);bkMsg(n+' 파일로 저장했어요.')}catch(e){bkMsg('이 화면에서는 파일 저장이 막혀 있어요. 복사를 써 주세요.',true)}});
+$('#bkFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{$('#bkIn').value=await f.text();bkMsg(f.name+' 을 읽었어요. 합치기나 바꾸기를 누르세요.')}catch(x){bkMsg('파일을 읽지 못했어요.',true)}});
+$('#bkMerge').addEventListener('click',()=>bkApply(false));$('#bkReplace').addEventListener('click',()=>bkApply(true));
 function setMode(m){st.mode=m;history.replaceState(null,'',m==='flash'?'#flash':'#list');if(D)shell()}
 $('#tList').addEventListener('click',()=>setMode('list'));$('#tFlash').addEventListener('click',()=>setMode('flash'));
 addEventListener('hashchange',()=>{const m=location.hash==='#flash'?'flash':'list';if(m!==st.mode){st.mode=m;$('#tList').setAttribute('aria-pressed',m==='list');$('#tFlash').setAttribute('aria-pressed',m==='flash');if(D)shell()}});
