@@ -2,6 +2,8 @@
 
 [Quiz-Bank](https://github.com/swpark3179/Quiz-Bank) 문제에 나오는 영어 단어로 만든 웹 단어장입니다.
 
+**바로 쓰기:** https://sapock.github.io/QUIZBANK-Word/
+
 - **사전**: 단어·뜻 검색, 과목/품사 필터, 많이 나온 순·ABC 순 정렬, 발음 듣기, 과목별 출현 수, 문제 속 예문과 상세 설명
 - **플래시카드**: 아직 외우지 않은 단어를 섞어서 보여 줍니다. `스페이스` 뜻 보기, `→` 알아요, `←` 다시 볼래요
 - 외운 단어는 브라우저(localStorage)에 저장됩니다.
@@ -22,6 +24,12 @@
 python3 -m http.server 8000
 # http://localhost:8000
 ```
+
+## 배포 (GitHub Pages)
+
+`main` 에 푸시하면 `.github/workflows/pages.yml` 이 `index.html` 과 `words.json` 만 GitHub Pages 로 배포합니다.
+처음 한 번만 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 바꿔 주세요.
+수동으로 다시 배포하려면 **Actions → Deploy to GitHub Pages → Run workflow** 를 누릅니다.
 
 ## 데이터 갱신
 
