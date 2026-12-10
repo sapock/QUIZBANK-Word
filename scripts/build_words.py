@@ -85,7 +85,17 @@ for w in idx:
 alts = sorted(surf, key=len, reverse=True)
 pat = re.compile(r'(?<![a-z0-9_-])(' + '|'.join(re.escape(a) for a in alts) + r')(?:e?s)?(?![a-z0-9_-])')
 
+def area_key(subject, fname, expl):
+    """시험 영역: 해설의 '출제 영역: Dn · 이름' 또는 '레슨 n.m' 태그. 없으면 파일 단위."""
+    m = re.search(r'출제 영역[:：]?\s*\**\s*D(\d+)\s*·\s*([^·\n]+)', expl)
+    if m: return ('D' + m.group(1), m.group(2).strip())
+    m = re.search(r'📘\s*레슨\s*(\d+)\.', expl)
+    if m: return ('D' + m.group(1), None)
+    return ('f:' + fname, fname)
+
+
 subjects, files, questions = [], [], []
+areas, area_idx = [], {}
 refs = {w['id']: [] for w in idx}
 for c in sorted(cfg, key=lambda c: c.get('order', 0)):
     subjects.append({'id': c['id'], 'name': c['name']})
@@ -99,23 +109,45 @@ for c in sorted(cfg, key=lambda c: c.get('order', 0)):
             text = ' '.join([q['q'], q['b']] + q['c'])
             text = re.sub(r'```.*?```', ' ', text, flags=re.S)
             text = re.sub(r'\s+', ' ', re.sub(r'`[^`]*`', ' ', text).lower())
+            key, label = area_key(c['id'], f['name'], q['e'])
+            ak = (c['id'], key)
+            if ak not in area_idx:
+                area_idx[ak] = len(areas)
+                areas.append({'s': c['id'], 'k': key, 'name': label, 'q': 0})
+            ai = area_idx[ak]
+            if label and not areas[ai]['name']: areas[ai]['name'] = label
+            areas[ai]['q'] += 1
             qi = len(questions)
-            questions.append([fi, q['n'], q['q'], q['b'], q['c'], q['a'], q['e']])
+            questions.append([fi, q['n'], q['q'], q['b'], q['c'], q['a'], q['e'], ai])
             for wid in sorted({surf[m.group(1)] for m in pat.finditer(text)}):
                 refs[wid].append(qi)
+
+# 영역 정렬: 과목 순서 → D 번호 순 → 파일 순
+order = {sid['id']: i for i, sid in enumerate(subjects)}
+def akey(i):
+    a = areas[i]; k = a['k']
+    return (order[a['s']], 0 if k.startswith('D') else 1, int(k[1:]) if k.startswith('D') else i)
+sorted_ids = sorted(range(len(areas)), key=akey)
+remap = {old: new for new, old in enumerate(sorted_ids)}
+areas = [areas[i] for i in sorted_ids]
+for q in questions: q[7] = remap[q[7]]
+for a in areas:
+    a['name'] = (a['k'] + ' · ' + a['name']) if a['k'].startswith('D') and a['name'] else (a['name'] or a['k'])
+    del a['k']
 
 words = []
 for w in idx:
     p = os.path.join(qd, 'vocab', w['id'] + '.md')
     md = open(p, encoding='utf-8').read().strip() if os.path.exists(p) else ''
-    n = {}
+    n, ar = {}, {}
     for qi in refs[w['id']]:
         s = files[questions[qi][0]]['s']
         n[s] = n.get(s, 0) + 1
+        ar[questions[qi][7]] = ar.get(questions[qi][7], 0) + 1
     words.append({'id': w['id'], 'w': w['word'], 'p': w.get('pos', ''), 'i': w.get('ipa', ''), 'm': w['meaning'],
-                  'f': w.get('forms', []), 'd': md, 'n': n, 'q': refs[w['id']]})
+                  'f': w.get('forms', []), 'd': md, 'n': n, 'a': ar, 'q': refs[w['id']]})
 
 dump = lambda name, data: json.dump(data, open(os.path.join(out, name), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-dump('words.json', {'subjects': subjects, 'questions': len(questions), 'words': words})
+dump('words.json', {'subjects': subjects, 'areas': areas, 'questions': len(questions), 'words': words})
 dump('questions.json', {'files': files, 'questions': questions})
 print(f'questions {len(questions)}, words {len(words)}, words in questions {sum(1 for w in words if w["q"])}, details {sum(1 for w in words if w["d"])}')
